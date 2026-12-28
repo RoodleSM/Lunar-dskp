@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'core_client.dart';
 import 'gfn_windows.dart';
 
 class GfnEvent {
@@ -88,8 +89,15 @@ class Gfn {
   static Future<Map<String, dynamic>> accountUnlink(String provider) =>
       _json('accountUnlink', {'provider': provider});
 
-  static Future<void> start(Map<String, dynamic> args) => _ch.invokeMethod('start', args);
-  static Future<void> stop() => _ch.invokeMethod('stop');
+  static Future<void> start(Map<String, dynamic> args) async {
+    if (!_windows) return _ch.invokeMethod('start', args);
+    final version = await CoreClient.connect();
+    throw PlatformException(code: 'windows', message: 'Motor conectado ($version). O vídeo ainda não está pronto.');
+  }
+
+  static Future<void> stop() async {
+    if (!_windows) await _ch.invokeMethod('stop');
+  }
   static Future<void> setSens(double v) => _ch.invokeMethod('sens', {'value': v});
 
   /// false com o menu aberto: nada vai ao jogo e o ponteiro do mouse volta.
