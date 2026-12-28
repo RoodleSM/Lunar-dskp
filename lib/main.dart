@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'data/notices.dart';
@@ -82,7 +83,10 @@ class LunarApp extends StatelessWidget {
           ),
         ]),
         // Pede o login da NVIDIA ao abrir o app, para os jogos não pedirem depois.
-        home: state.loggedIn ? HomeScreen(state: state) : LoginGate(state: state),
+        // No PC o motor ainda não existe: abre direto na tela inicial para ver a interface.
+        home: state.loggedIn || defaultTargetPlatform == TargetPlatform.windows
+            ? HomeScreen(state: state)
+            : LoginGate(state: state),
       ),
     );
   }
