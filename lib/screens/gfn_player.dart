@@ -241,6 +241,8 @@ class _GfnPlayerState extends State<GfnPlayer> {
   // ---------- tela ----------
 
   Widget _video() {
+    // A superfície de vídeo abaixo só existe no Android; no PC fica um fundo até o motor desenhar.
+    if (defaultTargetPlatform != TargetPlatform.android) return const ColoredBox(color: Colors.black);
     final params = <String, dynamic>{'sharp': _s.sharp, 'fill': _s.fill};
     return PlatformViewLink(
       viewType: _kViewType,
