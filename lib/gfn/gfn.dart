@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'gfn_windows.dart';
 
 class GfnEvent {
   final String name;
@@ -15,6 +17,7 @@ class Gfn {
   static final _menu = StreamController<void>.broadcast();
   static final _pip = StreamController<bool>.broadcast();
   static bool _ready = false;
+  static bool get _windows => defaultTargetPlatform == TargetPlatform.windows;
 
   static Stream<GfnEvent> get events => _events.stream;
 
@@ -42,6 +45,7 @@ class Gfn {
   }
 
   static Future<Map<String, dynamic>> _json(String m, [Map<String, dynamic>? a]) async {
+    if (_windows) return GfnWindows.call(m);
     final s = await _ch.invokeMethod<String>(m, a);
     return s == null ? {} : Map<String, dynamic>.from(jsonDecode(s) as Map);
   }
@@ -51,9 +55,10 @@ class Gfn {
   static Future<Map<String, dynamic>> loginPoll() => _json('loginPoll');
   static Future<void> touch(int slot, int phase, int x, int y) =>
       _ch.invokeMethod('touch', {'slot': slot, 'phase': phase, 'x': x, 'y': y});
-  static Future<bool> openUrl(String url) async =>
-      (await _ch.invokeMethod<bool>('openUrl', {'url': url})) == true;
-  static Future<void> logout() => _ch.invokeMethod('logout');
+  static Future<bool> openUrl(String url) async => _windows
+      ? GfnWindows.openUrl(url)
+      : (await _ch.invokeMethod<bool>('openUrl', {'url': url})) == true;
+  static Future<void> logout() => _windows ? GfnWindows.logout() : _ch.invokeMethod('logout');
 
   /// Zonas de servidor da conta com ping (ms) e fila; -1 = sem dado. `best` é a escolha automática.
   static Future<Map<String, dynamic>> regions() => _json('regions');
