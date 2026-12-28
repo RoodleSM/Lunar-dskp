@@ -205,7 +205,8 @@ class GfnWindows {
           'filters': {'variants': {'gfn': {'library': {'status': {'notEquals': 'NOT_OWNED'}}}}},
         },
       });
-      final apps = o is Map ? o['data']?['apps'] : null;
+      final data = o is Map ? o['data'] : null;
+      final apps = data is Map ? data['apps'] : null;
       if (apps == null) _fail('A NVIDIA não devolveu a biblioteca (HTTP $status)', status == 401 ? 'auth' : 'library');
       for (final app in apps['items'] as List) {
         final owned = (app['variants'] as List).where((v) {

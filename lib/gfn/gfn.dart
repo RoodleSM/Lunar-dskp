@@ -56,7 +56,7 @@ class Gfn {
   static Future<void> touch(int slot, int phase, int x, int y) =>
       _ch.invokeMethod('touch', {'slot': slot, 'phase': phase, 'x': x, 'y': y});
   static Future<bool> openUrl(String url) async => _windows
-      ? GfnWindows.openUrl(url)
+      ? await GfnWindows.openUrl(url)
       : (await _ch.invokeMethod<bool>('openUrl', {'url': url})) == true;
   static Future<void> logout() => _windows ? GfnWindows.logout() : _ch.invokeMethod('logout');
 
