@@ -17,12 +17,7 @@ jobs:
       - run: flutter pub get
       - run: flutter build windows --release
 
-      # núcleo do OpenNOW (licença MIT), baixado numa versão fixa e posto ao lado do app
-      - uses: actions/checkout@v4
-        with:
-          repository: OpenCloudGaming/OpenNOW
-          ref: 6099270dca3e9b0f59b9f889c0666d3f0e9adca8
-          path: engine
+      # núcleo do OpenNOW (licença MIT), copiado em engine/
       - uses: dtolnay/rust-toolchain@stable
       - name: Compilar o motor
         shell: pwsh
