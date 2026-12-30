@@ -1,8 +1,7 @@
 import 'package:flutter/services.dart';
 import 'core_client.dart';
 
-/// Reserva um servidor no Windows, acompanha a fila e libera a vaga
-/// (o vídeo ainda não está ligado).
+/// Reserva um servidor no Windows, acompanha a fila e abre o motor de vídeo.
 class GfnSession {
   static int _run = 0;
   static Map<String, dynamic>? _session;
@@ -70,9 +69,21 @@ class GfnSession {
         result = await CoreClient.request(
             'session.poll', {'sessionId': s['sessionId'], 'streamingBaseUrl': s['streamingBaseUrl']});
       }
-      await _release();
-      if (run == _run) {
-        emit('error', {'message': 'Servidor reservado com sucesso! A vaga foi liberada, porque o vídeo ainda não está pronto.'});
+      // o vídeo abre numa janela própria do motor
+      emit('stage', {'stage': 'signaling'});
+      await CoreClient.request('streamer.start', {'session': _session}, timeout: const Duration(seconds: 60));
+      var playing = false;
+      while (run == _run) {
+        await Future<void>.delayed(const Duration(seconds: 2));
+        if (run != _run) return;
+        final m = (await CoreClient.request('streamer.status.get', {}))['streamer'] as Map;
+        final status = '${m['status']}';
+        if (status == 'streaming' && !playing) {
+          playing = true;
+          emit('state', {'state': 'connected'});
+        } else if (status == 'error' || status == 'stopped') {
+          throw PlatformException(code: 'streamer', message: 'O motor de vídeo parou: ${m['message']}');
+        }
       }
     } catch (e) {
       try {
@@ -90,6 +101,11 @@ class GfnSession {
   static Future<void> _release() async {
     final s = _session;
     if (s == null) return;
+    try {
+      await CoreClient.request('streamer.stop', {});
+    } catch (_) {
+      // o motor de vídeo pode nem ter começado
+    }
     await CoreClient.request('session.stop', {
       'sessionId': s['sessionId'],
       'streamingBaseUrl': s['streamingBaseUrl'],

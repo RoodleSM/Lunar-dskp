@@ -25,6 +25,11 @@ jobs:
           cargo build --release --locked --manifest-path engine/native/opennow-core/Cargo.toml --target-dir C:\t
           if ($LASTEXITCODE -ne 0) { exit 1 }
           Copy-Item C:\t\release\opennow-core.exe build/windows/x64/runner/Release/
+          $env:CMAKE_POLICY_VERSION_MINIMUM = "3.5"
+          cargo build --release --locked --manifest-path engine/native/opennow-streamer/Cargo.toml -p opennow-streamer --target-dir C:\s
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Copy-Item C:\s\release\opennow-streamer.exe build/windows/x64/runner/Release/
+          Get-ChildItem C:\s\release\*.dll | Copy-Item -Destination build/windows/x64/runner/Release/
           Copy-Item engine/LICENSE build/windows/x64/runner/Release/LICENSE-OpenNOW.txt
       - uses: actions/upload-artifact@v4
         with:
