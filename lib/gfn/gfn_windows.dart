@@ -7,6 +7,7 @@ import 'core_client.dart';
 /// Os tokens ficam só no núcleo, que também vai criar as sessões de jogo.
 class GfnWindows {
   static String? _attempt;
+  static String? _linkAttempt;
 
   /// variante do jogo -> identificador dele no catálogo, exigido para criar a sessão
   static final catalogIds = <String, String>{};
@@ -16,7 +17,7 @@ class GfnWindows {
     return CoreClient.request(method, params);
   }
 
-  static Future<Map<String, dynamic>> call(String method) async {
+  static Future<Map<String, dynamic>> call(String method, [Map<String, dynamic> args = const {}]) async {
     switch (method) {
       case 'authState':
         // apaga o login antigo, que ficava salvo pelo próprio app
@@ -37,6 +38,39 @@ class GfnWindows {
         return _poll();
       case 'library':
         return _library();
+      // contas de lojas (Steam, Epic, Xbox...)
+      case 'accountsList':
+        final r = await _core('account.connections.list');
+        return {
+          'accounts': [
+            for (final a in r['accounts'] as List)
+              {
+                ...Map<String, dynamic>.from(a as Map),
+                'connected': a['isConnected'] == true,
+                'expired': a['status'] == 'expired',
+              }
+          ]
+        };
+      case 'accountLinkStart':
+        final r = await _core('account.connections.link.start', args);
+        _linkAttempt = '${r['attemptId']}';
+        return {'loginUrl': r['loginUrl']};
+      case 'accountLinkPoll':
+        final id = _linkAttempt;
+        if (id == null) return {'status': 'none'};
+        final r = await _core('account.connections.link.poll', {'attemptId': id});
+        if (r['status'] == 'expired') {
+          return {'status': 'error', 'message': 'O tempo para entrar na conta acabou. Tente de novo.'};
+        }
+        return r;
+      case 'accountSync':
+        return _core('account.connections.sync', args);
+      case 'accountUnlink':
+        final r = await _core('account.connections.unlink', args);
+        if (r['ok'] != true) {
+          throw PlatformException(code: 'accounts', message: 'Não foi possível confirmar a desconexão.');
+        }
+        return r;
       default:
         throw PlatformException(code: 'windows', message: 'Ainda não disponível no PC');
     }

@@ -46,7 +46,7 @@ class Gfn {
   }
 
   static Future<Map<String, dynamic>> _json(String m, [Map<String, dynamic>? a]) async {
-    if (_windows) return GfnWindows.call(m);
+    if (_windows) return GfnWindows.call(m, a == null ? const {} : Map<String, dynamic>.from(a as Map));
     final s = await _ch.invokeMethod<String>(m, a);
     return s == null ? {} : Map<String, dynamic>.from(jsonDecode(s) as Map);
   }
