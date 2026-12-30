@@ -76,12 +76,21 @@ class GfnSession {
       }
       // o vídeo abre numa janela própria do motor
       emit('stage', {'stage': 'signaling'});
-      await CoreClient.request('streamer.start', {'session': _session, 'surface': await _surface()},
+      _handle = await _windowHandle();
+      var area = _surface();
+      if (area == null) throw PlatformException(code: 'window', message: 'Restaure a janela do app e tente de novo.');
+      await CoreClient.request('streamer.start', {'session': _session, 'surface': area},
           timeout: const Duration(seconds: 60));
       var playing = false;
       while (run == _run) {
-        await Future<void>.delayed(const Duration(seconds: 2));
+        await Future<void>.delayed(const Duration(milliseconds: 500));
         if (run != _run) return;
+        // o vídeo acompanha a janela: maximizar, restaurar ou redimensionar
+        final next = _surface();
+        if (next != null && '$next' != '$area') {
+          area = next;
+          await CoreClient.request('streamer.surface.update', {'surface': next});
+        }
         final m = (await CoreClient.request('streamer.status.get', {}))['streamer'] as Map;
         final status = '${m['status']}';
         if (status == 'streaming' && !playing) {
@@ -134,25 +143,40 @@ class GfnSession {
     await list(); // confirma o encerramento e limpa o registro pendente
   }
 
-  /// Área da janela do Lunar onde o motor desenha o jogo. O topo fica livre
-  /// para o botão de sair.
-  static Future<Map<String, dynamic>> _surface() async {
+  static String _handle = '';
+
+  static Future<String> _windowHandle() async {
     final found = await Process.run(
         'powershell', ['-NoProfile', '-Command', '(Get-Process -Id $pid).MainWindowHandle']);
     final handle = '${found.stdout}'.trim();
     if ((int.tryParse(handle) ?? 0) == 0) {
       throw PlatformException(code: 'window', message: 'Não encontrei a janela do app.');
     }
+    return handle;
+  }
+
+  /// Maior retângulo 16:9 que cabe abaixo da faixa do botão de sair, centralizado.
+  /// null = janela minimizada.
+  static Map<String, dynamic>? _surface() {
     final view = WidgetsBinding.instance.platformDispatcher.views.first;
     final top = (64 * view.devicePixelRatio).round();
+    final maxWidth = view.physicalSize.width.round();
+    final maxHeight = view.physicalSize.height.round() - top;
+    if (maxWidth < 128 || maxHeight < 72) return null;
+    var width = maxWidth;
+    var height = width * 9 ~/ 16;
+    if (height > maxHeight) {
+      height = maxHeight;
+      width = height * 16 ~/ 9;
+    }
     final area = {
-      'x': 0,
-      'y': top,
-      'width': view.physicalSize.width.round(),
-      'height': view.physicalSize.height.round() - top,
+      'x': (maxWidth - width) ~/ 2,
+      'y': top + (maxHeight - height) ~/ 2,
+      'width': width,
+      'height': height,
     };
     return {
-      'windowHandle': handle,
+      'windowHandle': _handle,
       'visible': true,
       'rect': area,
       'screenRect': area,
