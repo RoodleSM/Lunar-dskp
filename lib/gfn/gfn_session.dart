@@ -19,6 +19,13 @@ class GfnSession {
       if (run != _run) return;
 
       emit('stage', {'stage': 'session'});
+      final scope = {
+        'generation': auth['generation'],
+        'userId': account['user']['userId'],
+        'providerIdpId': account['provider']['idpId'],
+      };
+      await _recover(variantId, scope);
+      if (run != _run) return;
       var result = await CoreClient.request(
           'session.create',
           {
@@ -27,11 +34,7 @@ class GfnSession {
             'catalogAppId': catalogId,
             'title': title,
             'accountLinked': true,
-            'scope': {
-              'generation': auth['generation'],
-              'userId': account['user']['userId'],
-              'providerIdpId': account['provider']['idpId'],
-            },
+            'scope': scope,
             // o que o futuro decodificador vai aceitar
             'runtimeCapabilities': {
               'protocolVersion': 8,
@@ -91,6 +94,41 @@ class GfnSession {
       } catch (_) {}
       if (run == _run) emit('error', {'message': e is PlatformException ? '${e.message}' : '$e'});
     }
+  }
+
+  /// Consulta as sessões da conta. É isso que destrava o núcleo depois de uma reserva
+  /// sem resposta. Uma sobra do mesmo jogo é encerrada; de outro jogo, só avisa.
+  static Future<void> _recover(String variantId, Map<String, dynamic> scope) async {
+    Future<List> list() async {
+      final r = await CoreClient.request('session.remote.list', {'scope': scope},
+          timeout: const Duration(seconds: 60));
+      return r['sessions'] as List? ?? const [];
+    }
+
+    final List open;
+    try {
+      open = await list();
+    } on PlatformException catch (e) {
+      if (e.code != 'session_discovery_failed') rethrow;
+      return; // não deu para consultar: a criação da sessão dirá se há algo pendente
+    }
+    if (open.isEmpty) return;
+    if (open.any((x) => '${x['appId']}' != variantId)) {
+      throw PlatformException(
+          code: 'session', message: 'Há outro jogo aberto na sua conta. Encerre no GeForce NOW oficial e tente de novo.');
+    }
+    for (final x in open) {
+      await CoreClient.request(
+          'session.stop',
+          {
+            'sessionId': x['sessionId'],
+            'streamingBaseUrl': x['streamingBaseUrl'],
+            'serverIp': x['serverIp'] ?? '',
+            'scope': scope,
+          },
+          timeout: const Duration(seconds: 60));
+    }
+    await list(); // confirma o encerramento e limpa o registro pendente
   }
 
   static Future<void> stop() async {
