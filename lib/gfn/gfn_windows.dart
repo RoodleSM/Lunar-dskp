@@ -8,6 +8,9 @@ import 'core_client.dart';
 class GfnWindows {
   static String? _attempt;
 
+  /// variante do jogo -> identificador dele no catálogo, exigido para criar a sessão
+  static final catalogIds = <String, String>{};
+
   static Future<Map<String, dynamic>> _core(String method, [Map<String, dynamic> params = const {}]) async {
     await CoreClient.connect();
     return CoreClient.request(method, params);
@@ -72,6 +75,7 @@ class GfnWindows {
       final r = await _core('catalog.library.list', {'limit': 100, ...next});
       for (final g in r['games'] as List) {
         if (g['launchAppId'] == null) continue;
+        catalogIds['${g['launchAppId']}'] = '${g['id']}';
         games.add({
           'appId': g['launchAppId'],
           'title': g['title'],

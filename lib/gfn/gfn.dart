@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'core_client.dart';
+import 'gfn_session.dart';
 import 'gfn_windows.dart';
 
 class GfnEvent {
@@ -91,12 +91,21 @@ class Gfn {
 
   static Future<void> start(Map<String, dynamic> args) async {
     if (!_windows) return _ch.invokeMethod('start', args);
-    final version = await CoreClient.connect();
-    throw PlatformException(code: 'windows', message: 'Motor conectado ($version). O vídeo ainda não está pronto.');
+    final variant = '${args['appId']}';
+    var catalog = GfnWindows.catalogIds[variant];
+    if (catalog == null) {
+      await GfnWindows.call('library');
+      catalog = GfnWindows.catalogIds[variant];
+    }
+    if (catalog == null) throw PlatformException(code: 'windows', message: 'Jogo não encontrado na sua biblioteca');
+    // não espera: a fila é acompanhada pelos eventos
+    unawaited(GfnSession.start(variant, catalog, '${args['title'] ?? 'GeForce NOW'}',
+        (name, data) => _events.add(GfnEvent(name, data))));
   }
 
   static Future<void> stop() async {
-    if (!_windows) await _ch.invokeMethod('stop');
+    if (!_windows) return _ch.invokeMethod('stop');
+    await GfnSession.stop();
   }
   static Future<void> setSens(double v) => _ch.invokeMethod('sens', {'value': v});
 

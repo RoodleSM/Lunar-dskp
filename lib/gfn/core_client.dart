@@ -33,14 +33,19 @@ class CoreClient {
     return _version = '${hello['coreVersion']}';
   }
 
-  static Future<Map<String, dynamic>> request(String method, Map<String, dynamic> params) {
+  static Future<Map<String, dynamic>> request(String method, Map<String, dynamic> params,
+      {Duration timeout = const Duration(seconds: 40), bool acknowledge = false}) {
     final p = _process;
     if (p == null) throw PlatformException(code: 'core', message: 'O motor não está aberto');
     final id = '${++_id}';
     final done = Completer<Map<String, dynamic>>();
     _pending[id] = done;
     p.stdin.add(utf8.encode('${jsonEncode({'type': 'request', 'id': id, 'method': method, 'params': params})}\n'));
-    return done.future.timeout(const Duration(seconds: 30), onTimeout: () {
+    return done.future.then((result) {
+      // sem esta confirmação o núcleo cancela a sessão recém-criada
+      if (acknowledge) p.stdin.add(utf8.encode('${jsonEncode({'type': 'ack', 'id': id})}\n'));
+      return result;
+    }).timeout(timeout, onTimeout: () {
       _pending.remove(id);
       throw PlatformException(code: 'core', message: 'O motor não respondeu');
     });
