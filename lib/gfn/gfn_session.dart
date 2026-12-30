@@ -1,4 +1,6 @@
+import 'dart:io';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'core_client.dart';
 
 /// Reserva um servidor no Windows, acompanha a fila e abre o motor de vídeo.
@@ -74,7 +76,8 @@ class GfnSession {
       }
       // o vídeo abre numa janela própria do motor
       emit('stage', {'stage': 'signaling'});
-      await CoreClient.request('streamer.start', {'session': _session}, timeout: const Duration(seconds: 60));
+      await CoreClient.request('streamer.start', {'session': _session, 'surface': await _surface()},
+          timeout: const Duration(seconds: 60));
       var playing = false;
       while (run == _run) {
         await Future<void>.delayed(const Duration(seconds: 2));
@@ -129,6 +132,32 @@ class GfnSession {
           timeout: const Duration(seconds: 60));
     }
     await list(); // confirma o encerramento e limpa o registro pendente
+  }
+
+  /// Área da janela do Lunar onde o motor desenha o jogo. O topo fica livre
+  /// para o botão de sair.
+  static Future<Map<String, dynamic>> _surface() async {
+    final found = await Process.run(
+        'powershell', ['-NoProfile', '-Command', '(Get-Process -Id $pid).MainWindowHandle']);
+    final handle = '${found.stdout}'.trim();
+    if ((int.tryParse(handle) ?? 0) == 0) {
+      throw PlatformException(code: 'window', message: 'Não encontrei a janela do app.');
+    }
+    final view = WidgetsBinding.instance.platformDispatcher.views.first;
+    final top = (64 * view.devicePixelRatio).round();
+    final area = {
+      'x': 0,
+      'y': top,
+      'width': view.physicalSize.width.round(),
+      'height': view.physicalSize.height.round() - top,
+    };
+    return {
+      'windowHandle': handle,
+      'visible': true,
+      'rect': area,
+      'screenRect': area,
+      'deviceScaleFactor': view.devicePixelRatio.clamp(0.5, 8.0),
+    };
   }
 
   static Future<void> stop() async {
