@@ -344,7 +344,10 @@ class _GfnPlayerState extends State<GfnPlayer> {
               left: 6,
               child: SafeArea(
                 child: GestureDetector(
-                  onTap: () => _setMenu(!_menu),
+                  // no PC o menu ficaria atrás da janela do vídeo: o botão sai direto
+                  onTap: () => defaultTargetPlatform == TargetPlatform.windows
+                      ? Navigator.of(context).pop()
+                      : _setMenu(!_menu),
                   child: Container(
                     width: 38,
                     height: 38,
