@@ -50,6 +50,40 @@ class MainActivity : FlutterActivity() {
     private lateinit var engine: GfnEngine
 
     private var streaming = false
+    private var wifiLock: android.net.wifi.WifiManager.WifiLock? = null
+
+    /** Durante o jogo: Wi-Fi sem economia, tela na maior taxa e comandos entregues na hora. */
+    @Suppress("DEPRECATION")
+    private fun lowLatency(on: Boolean) {
+        runCatching {
+            wifiLock?.let { if (it.isHeld) it.release() }
+            wifiLock = null
+            if (on) {
+                val wifi = applicationContext.getSystemService(Context.WIFI_SERVICE) as android.net.wifi.WifiManager
+                val mode = if (Build.VERSION.SDK_INT >= 29) android.net.wifi.WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+                    else android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF
+                wifiLock = wifi.createWifiLock(mode, "lunar:jogo").apply { acquire() }
+            }
+        }
+        runCatching {
+            if (Build.VERSION.SDK_INT >= 23) {
+                val display = windowManager.defaultDisplay
+                val now = display.mode
+                val best = display.supportedModes
+                    .filter { it.physicalWidth == now.physicalWidth && it.physicalHeight == now.physicalHeight }
+                    .maxByOrNull { it.refreshRate }
+                window.attributes = window.attributes.apply { preferredDisplayModeId = if (on) best?.modeId ?: 0 else 0 }
+            }
+        }
+        runCatching {
+            if (Build.VERSION.SDK_INT >= 30) {
+                window.decorView.requestUnbufferedDispatch(
+                    if (on) android.view.InputDevice.SOURCE_CLASS_JOYSTICK or android.view.InputDevice.SOURCE_CLASS_POINTER
+                    else android.view.InputDevice.SOURCE_CLASS_NONE,
+                )
+            }
+        }
+    }
     private var inPip = false
     private var pipRatio = Rational(16, 9)
     private var keysGate = true
@@ -141,6 +175,7 @@ class MainActivity : FlutterActivity() {
                     sens = (call.argument<Double>("sens") ?: 1.0).toFloat()
                     resetInput()
                     streaming = true; keysGate = true
+                    lowLatency(true)
                     pipRatio = ratioOf(prefs.width, prefs.height)
                     updatePip()
                     capture(true)
@@ -278,6 +313,7 @@ class MainActivity : FlutterActivity() {
         releaseAll()
         capture(false)
         streaming = false
+        lowLatency(false)
         updatePip()
         engine.stop()
     }
